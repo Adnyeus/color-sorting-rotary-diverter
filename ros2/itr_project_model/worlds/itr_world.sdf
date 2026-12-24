@@ -1,0 +1,55 @@
+<?xml version="1.0" ?>
+<sdf version="1.8">
+  <world name="itr_world">
+    <physics name="1ms" type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+
+    <include>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Sun</uri>
+    </include>
+    <include>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Ground Plane</uri>
+    </include>
+
+    <!-- Red block -->
+    <model name="block_red">
+      <pose>0.12 -0.05 0.055 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>0.02</mass>
+          <inertia><ixx>2.1e-6</ixx><iyy>2.1e-6</iyy><izz>2.1e-6</izz></inertia>
+        </inertial>
+        <collision name="c">
+          <geometry><box><size>0.025 0.025 0.025</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>0.025 0.025 0.025</size></box></geometry>
+          <material><ambient>0.85 0.25 0.25 1</ambient><diffuse>0.85 0.25 0.25 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Black block (behind yellow lane) -->
+    <model name="block_black">
+      <pose>0.08 0.05 0.055 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>0.02</mass>
+          <inertia><ixx>2.1e-6</ixx><iyy>2.1e-6</iyy><izz>2.1e-6</izz></inertia>
+        </inertial>
+        <collision name="c">
+          <geometry><box><size>0.025 0.025 0.025</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>0.025 0.025 0.025</size></box></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.08 0.08 0.08 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

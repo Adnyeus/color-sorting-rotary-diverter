@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotary diverter deck</title>
+<meta name="claude:search" content="A sideways-scrolling project presentation for a single-joint robot arm that sorts red, yellow and black blocks with a paddle and a colour sensor. Slides include an animated top view of the sorter, a frames and kinematics viewer, a colour-decision map, a trajectory explorer against a slip limit, a replay of logged hardware runs, Gazebo and hardware videos, and speaker notes. Dark night-workshop look with a moving drafting grid, drifting red, yellow and black blocks and a lamp that follows the pointer.">
+<style>
+/* fonts are bundled in ./fonts so the deck also works offline */
+@font-face{font-family:'Schibsted Grotesk';src:url(fonts/schibsted-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Schibsted Grotesk';src:url(fonts/schibsted-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Schibsted Grotesk';src:url(fonts/schibsted-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Schibsted Grotesk';src:url(fonts/schibsted-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Schibsted Grotesk';src:url(fonts/schibsted-grotesk-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:swap}
+/* IDEA  the sorting table at night under one lamp: a graphite workshop with a moving drafting grid, drifting blocks and a giant protractor that follows the talk; a plate seen from above, black arm, a wooden paddle, and the three block colours as the whole palette; the HUD dial is the arm sweeping toward bin A as the talk advances
+   TYPE  Schibsted Grotesk throughout, 800 for titles and big figures */
+:root{color-scheme:dark;--bg:#0d0f13;--plate:#1c2027;--panel:rgba(30,34,42,.74);--ink:#eef0f3;--mute:#a4aab4;--line:rgba(255,255,255,.10);--red:#ff5140;--yel:#ffc21a;--blk:#111215;--wood:#d9a866;--steel:#8d949f;--pcb:#7d4fc0;--good:#4cd08f;--glow:rgba(255,81,64,.35)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,3.3vw,48px)}h3{font-size:19px;font-weight:700;letter-spacing:-.01em}
+p{margin:0 0 .6em;max-width:64ch}.mute{color:var(--mute)}.r{color:var(--red)}
+button{font:600 15px "Schibsted Grotesk",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;transition:border-color .2s,background .2s,color .2s}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<style>
+.deck{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:start;overflow-y:auto;position:relative;padding:clamp(22px,4vh,52px) max(5vw,16px) 96px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:clamp(14px,2.4vh,26px);min-height:100%;align-content:center}
+.head{display:grid;gap:8px}.head p{color:var(--mute);font-size:clamp(16px,1.25vw,19px);margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:stretch}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Schibsted Grotesk",sans-serif;fill:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:12px}
+.fg{border-top:2px solid var(--ink);padding-top:8px}
+.fg b{display:block;font:800 clamp(26px,2.5vw,38px)/1 "Schibsted Grotesk",sans-serif;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fg span{font-size:14px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--mute);background:var(--panel);white-space:nowrap}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+.sl{display:grid;gap:2px}.sl label{display:flex;justify-content:space-between;font-size:15px;color:var(--mute)}.sl label b{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--red);margin:0}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--d,0)*100ms)}
+.slide.in .rv{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}}
+.hud{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:8px max(16px,3vw);background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 94%,transparent) 40%);z-index:5;flex-wrap:wrap}
+.hud .sp{flex:1}.hud .ttl{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+#dial{width:96px;height:56px;flex:none;cursor:pointer}
+#clock{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);cursor:pointer;min-width:4.4em;text-align:right}
+@media(max-width:640px){.hud .ttl,#fs,#clock{display:none}}
+.notes{position:fixed;right:max(16px,3vw);bottom:76px;width:min(470px,calc(100vw - 32px));max-height:52vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;z-index:6;font-size:15px;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.notes .who{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}.notes .who b{font-size:18px}
+.note{display:none}
+@media(max-height:800px) and (min-width:901px){.slide{padding-top:14px;padding-bottom:76px}.wrap{gap:12px}h2{font-size:clamp(26px,2.7vw,38px)}}
+.media{position:relative;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line)}
+.media video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.tag{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:3px 9px;border-radius:999px}
+</style>
+
+<style>
+/* ambient night workshop: canvas backdrop, lamp that follows the pointer, film grain */
+#bgfx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.lamp{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(640px circle at var(--mx,70%) var(--my,30%),rgba(255,214,170,.07),transparent 62%)}
+.grain{position:fixed;inset:-50%;z-index:1;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.deck{position:relative;z-index:2}
+.panel{background:linear-gradient(180deg,rgba(36,40,49,.80),rgba(22,25,31,.80));border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px -28px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.fig.panel[style*="--plate"],#herofig,#closefig,#frfig,#sofig{background:radial-gradient(ellipse 70% 60% at 48% 42%,#2b3039 0%,#1d2128 55%,#15181d 100%)!important;box-shadow:0 30px 80px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.07)}
+#herofig::after,#closefig::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse 45% 35% at 52% 38%,rgba(255,220,170,.10),transparent 70%)}
+.fg{border-top:2px solid rgba(255,255,255,.85)}
+.fg b{background:linear-gradient(180deg,#fff,#c9ced6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fg b.r{background:linear-gradient(180deg,#ff8a7d,var(--red));-webkit-background-clip:text;background-clip:text}
+.chip{background:rgba(30,34,42,.7);border-color:rgba(255,255,255,.12);color:#c9ced6}
+.sw{box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 10px -2px currentColor}
+button{background:rgba(36,40,49,.85);border-color:rgba(255,255,255,.12)}
+button.on{background:#f1efe9;color:#121317;box-shadow:0 0 0 3px rgba(255,81,64,.25)}
+h1,h2{background:linear-gradient(180deg,#ffffff 30%,#c4c9d1);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 .w,h2 .w{display:inline-block;opacity:0;transform:translateY(.45em);transition:opacity .55s cubic-bezier(.2,.7,.2,1),transform .55s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i)*45ms + 80ms);background:inherit;-webkit-background-clip:text;background-clip:text}
+.slide.in h1 .w,.slide.in h2 .w{opacity:1;transform:none}
+.head p,.lead{color:#b9bfc8}
+.pipe div{background:rgba(30,34,42,.75);border-color:rgba(255,255,255,.1);transition:border-color .3s,box-shadow .3s,transform .3s}
+.pipe div.lit{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 10px 30px -10px var(--glow);transform:translateY(-3px)}
+.ph2 img,.ros img{box-shadow:0 20px 50px -24px rgba(0,0,0,.9);transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.ph2 figure:hover img,.ros figure:hover img{transform:scale(1.025)}
+.media{box-shadow:0 30px 70px -30px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.08)}
+.hud{background:linear-gradient(transparent,rgba(13,15,19,.92) 45%)}
+.notes{background:rgba(24,27,33,.96);border-color:rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.eqn,.warn,.bar .tr,#rpdial,.rule div.hit{background:rgba(255,255,255,.04)!important;border-color:rgba(255,255,255,.1)}
+.bar .tr i{box-shadow:0 0 14px -2px currentColor}
+@media (prefers-reduced-motion:reduce){h1 .w,h2 .w{opacity:1;transform:none}}
+</style>
+<canvas id="bgfx" aria-hidden="true"></canvas><div class="lamp" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>
+<main class="deck" id="deck">
+
+<!-- 1 TITLE -->
+<style>
+#s1 .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:clamp(18px,3vw,48px)}
+@media(max-width:900px){#s1 .wrap{grid-template-columns:minmax(0,1fr)}}
+#s1 h1{font-size:clamp(42px,5.6vw,84px)}
+#s1 .lead{font-size:clamp(17px,1.35vw,21px);max-width:40ch}
+.team{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;color:var(--mute)}.team b{color:var(--ink);font-weight:600}
+#herofig{aspect-ratio:380/345;max-height:74vh;width:100%;min-height:0}
+.bins{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<section class="slide" id="s1" data-t="The Rotary Diverter">
+  <div class="wrap">
+    <div style="display:grid;gap:18px">
+      <span class="chip rv">Introduction to Robotics (MTS-417) &middot; DE-45 Mechatronics, Syndicate C</span>
+      <h1 class="rv" style="--d:1">The Rotary Diverter</h1>
+      <p class="lead rv" style="--d:2">One revolute joint, a wooden paddle and a colour sensor. The arm reads each block, works out where to stop so the block lands on its pad, and sweeps it there along a planned trajectory.</p>
+      <div class="bins rv" style="--d:3"><span class="chip"><i class="sw" style="background:var(--red)"></i>Red to bin A, &minus;90&deg;</span><span class="chip"><i class="sw" style="background:var(--yel)"></i>Yellow to bin B, &minus;50&deg;</span><span class="chip"><i class="sw" style="background:var(--blk)"></i>Black to bin C, &minus;30&deg;</span></div>
+      <div class="team rv" style="--d:4"><span><b>Ebad Naeem</b></span><span><b>Farhan Shahid</b></span><span><b>Khadija Siddiqui</b></span><span><b>Khizer Kashif</b></span><span>Instructor: LE Rayan Amir</span></div>
+    </div>
+    <div class="panel fig rv" id="herofig" style="--d:2;padding:0;background:var(--plate)"><svg id="herosvg" viewBox="-170 -165 380 345" role="img" aria-label="Animated top view: blocks arrive at the paddle, the sensor reads their colour, and the arm sweeps each one to its bin"></svg></div>
+  </div>
+  <div class="note" data-who="Ebad">Open with the picture on the right: this is the robot, seen from above, running the same logic as the firmware. A block arrives in front of the paddle, the sensor reads its colour, the arm sweeps it to its pad and returns. For this project we built the end effector, the kinematics, the trajectories and the ROS 2 model. About 40 s.</div>
+</section>
+
+<!-- 2 FROM JOINT TO SORTER -->
+<style>
+.ph2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.62fr) minmax(0,.62fr);gap:12px}
+.ph2 figure{margin:0;display:grid;gap:6px;align-content:start}
+.ph2 img{width:100%;height:clamp(180px,34vh,360px);object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.ph2 figcaption{font-size:14px;color:var(--mute)}.ph2 figcaption b{color:var(--ink);display:block}
+@media(max-width:760px){.ph2{grid-template-columns:repeat(2,minmax(0,1fr))}.ph2 figure:first-child{grid-column:1/-1}}
+.pipe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;position:relative}
+.pipe div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute);position:relative}
+.pipe div b{display:block;color:var(--ink);font-size:15px}
+.pipe div.lit{border-color:var(--red);box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 30%,transparent)}
+@media(max-width:900px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<section class="slide" id="s2" data-t="From Joint to Sorter">
+  <div class="wrap">
+    <div class="head rv"><h2>From One Robot Joint to a Colour-Sorting Robot</h2>
+      <p>A JGA25-371 geared motor with encoder, an Arduino Uno and an L298N drive one balanced arm. On it: a passive paddle under the arm tip, a TCS34725 colour sensor on the paddle, three bins on a 127 mm circle, and the workspace limited to 0&deg; to &minus;90&deg;.</p></div>
+    <div class="ph2 rv" style="--d:1">
+      <figure><img src="img/rig.jpg" alt="The rig: black acrylic arm on the steel motor bracket, battery pack, Arduino and breadboard"><figcaption><b>The rig</b>balanced arm, motor in a steel portal, 2 ms control loop on the Uno</figcaption></figure>
+      <figure><img src="img/pad1.jpg" alt="Paddle with the colour sensor, side view, LED on"><figcaption><b>Paddle</b>wooden blade, 120 mm from the axis</figcaption></figure>
+      <figure><img src="img/pad2.jpg" alt="Paddle and sensor, front view"><figcaption><b>Sensor</b>TCS34725, own white LED, 154 ms reading</figcaption></figure>
+    </div>
+    <div class="pipe rv" style="--d:2" id="pipe">
+      <div><b>Sense</b>RGB + clear every 160 ms</div><div><b>Classify</b>ratios G/R, B/R</div><div><b>Inverse kinematics</b>pad angle &rarr; joint command</div><div><b>Trajectory</b>trapezoid, cubic or quintic</div><div><b>PIDF + feedforward</b>on the identified plant</div><div><b>Encoder</b>896 counts/rev, closes the loop</div>
+    </div>
+  </div>
+  <div class="note" data-who="Ebad">Point at the photos: the balanced arm, motor and encoder carry the joint; the paddle and sensor are the end effector. Then read the pipeline left to right as one sentence: every block goes sense, classify, inverse kinematics, trajectory, control, encoder. The next slides follow that order. Hand over to Farhan.</div>
+</section>
+
+<!-- 3 FRAMES / DH -->
+<style>
+#frfig{min-height:min(52vh,470px)}
+.dh{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.dh th,.dh td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.dh th:first-child,.dh td:first-child{text-align:left}.dh th{color:var(--mute);font-weight:600;font-size:14px}
+.dh td.hot{color:var(--red);font-weight:700}
+.rd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rd div{border-top:1px solid var(--line);padding-top:6px}.rd b{display:block;font:800 24px/1.1 "Schibsted Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}.rd span{font-size:13px;color:var(--mute)}
+.mat{font-size:14px;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:repeat(4,auto);gap:2px 14px;justify-content:start;padding:8px 12px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:4px;width:max-content;max-width:100%}
+</style>
+<section class="slide" id="s3" data-t="Frames and Forward Kinematics">
+  <div class="wrap">
+    <div class="head rv"><h2>Frames That Match the URDF, and a One-Line Forward Map</h2>
+      <p>Frame 0 sits on the motor shaft at the base, frame 1 rotates with the arm 88 mm above it, and tool0 is the paddle centre at plate level. Drag the joint.</p></div>
+    <div class="cols rv" style="--d:1">
+      <div class="panel fig" id="frfig" style="background:var(--plate)"><svg id="frsvg" viewBox="-170 -165 380 345" role="img" aria-label="Top view with frame 0, frame 1 and the tool point; the arm follows the slider"></svg></div>
+      <div class="panel" style="display:grid;gap:14px;align-content:start">
+        <div class="sl"><label for="frq">Joint angle &theta; (firmware) <b id="frqv">&minus;40.0&deg;</b></label><input id="frq" type="range" min="-90" max="0" step="0.5" value="-40"></div>
+        <div class="rd"><div><b id="frx">0.092</b><span>x = L cos &theta; (m)</span></div><div><b id="fry">&minus;0.077</b><span>y = L sin &theta; (m)</span></div><div><b id="fru">0.698</b><span>URDF angle = &minus;&theta; (rad)</span></div><div><b>0.120 m</b><span>L, axis to paddle centre</span></div></div>
+        <table class="dh"><tr><th>DH row</th><th>&theta;</th><th>d (m)</th><th>a (m)</th><th>&alpha;</th></tr>
+          <tr><td>0 &rarr; 1, arm</td><td class="hot" id="frdh">&minus;40.0&deg;</td><td>0.088</td><td>0.120</td><td>0</td></tr>
+          <tr><td>1 &rarr; tool0</td><td>0</td><td>&minus;0.088</td><td>0</td><td>0</td></tr></table>
+        <div><span class="mute" style="font-size:14px"><sup>0</sup>T<sub>tool</sub>, live</span><div class="mat" id="frmat"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Farhan">Explain the frame choice: z up through the motor shaft, x along the arm, so one DH row describes the joint and a fixed row brings the tool down to the plate. Drag the slider: the tool traces a quarter circle of radius 0.12 m. Mention the sign: the URDF joint is the negative of the firmware angle, which we found in RViz when 0 to 1.6 rad turned the model the wrong way. Jacobian is just L times (minus sin, cos).</div>
+</section>
+
+<!-- 4 IK + SORTING SIM -->
+<style>
+#sofig{min-height:min(50vh,450px)}
+.so{display:grid;gap:12px;align-content:start}
+.so .bk{display:flex;gap:8px;flex-wrap:wrap}
+.so .bk button{display:inline-flex;gap:8px;align-items:center}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kv div{border-top:1px solid var(--line);padding-top:6px}.kv b{display:block;font:800 22px/1.1 "Schibsted Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.kv span{font-size:13px;color:var(--mute)}
+.eqn{font-size:15px;background:var(--plate);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tg{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}.tg input{width:20px;height:20px;accent-color:var(--red)}
+</style>
+<section class="slide" id="s4" data-t="Inverse Kinematics">
+  <div class="wrap">
+    <div class="head rv"><h2>Inverse Kinematics: Stop Short, So the Block Lands on Its Pad</h2>
+      <p>The paddle pushes the block ahead of its face, so the joint must stop an angle &delta; before the pad. Send a block and watch where it lands; switch the correction off to see the error.</p></div>
+    <div class="cols rv" style="--d:1">
+      <div class="panel fig" id="sofig" style="background:var(--plate)"><svg id="sosvg" viewBox="-170 -165 380 345" role="img" aria-label="Sorting simulator: the arm sweeps the selected block to its bin"></svg></div>
+      <div class="so panel">
+        <div class="bk" id="sobk"><button data-c="0"><i class="sw" style="background:var(--red)"></i>Red</button><button data-c="1"><i class="sw" style="background:var(--yel)"></i>Yellow</button><button data-c="2"><i class="sw" style="background:var(--blk)"></i>Black</button></div>
+        <label class="tg"><input type="checkbox" id="sooff" checked> Apply the paddle-offset correction</label>
+        <label class="tg"><input type="checkbox" id="soslow"> Slow motion (&times;4)</label>
+        <div class="eqn">&delta; = asin((s/2 + t/2) / r) = asin(12.5 / 127) = <b>5.65&deg;</b><br>&theta;* = &phi; + &delta; &nbsp;(sweeping toward negative angles)</div>
+        <div class="kv"><div><b id="sophi">&minus;90&deg;</b><span>pad angle &phi;</span></div><div><b id="soth">&minus;84.35&deg;</b><span>joint command &theta;*</span></div><div><b id="soerr">0.0 mm</b><span>block past pad centre</span></div></div>
+        <p class="mute" style="font-size:14px;margin:0">s = 22 mm block, t = 3 mm blade, r = 127 mm. Without the correction every block lands about 12.5 mm past its pad. Motion: quintic, T = 0.8 s.</p>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Farhan">Click Red: the arm stops at minus 84.35 degrees, not minus 90, and the block centre lands exactly on pad A. Untick the correction and send it again: the block ends 12.5 mm past the pad, twice the largest stopping error we logged on hardware. Our real blocks are 22 to 25 mm, which moves delta only between 5.65 and 6.33 degrees. Hand over to Khadija.</div>
+</section>
+
+<!-- 5 COLOUR DECISION -->
+<style>
+#cdfig{min-height:min(50vh,440px)}
+.res{font:800 clamp(28px,3vw,42px)/1 "Schibsted Grotesk",system-ui,sans-serif;display:flex;align-items:center;gap:12px}
+.res i{width:34px;height:34px;border-radius:8px;display:inline-block;border:1px solid var(--line)}
+.rule{font-size:14px;display:grid;gap:4px;counter-reset:n}
+.rule div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:5px 8px;border-radius:8px;color:var(--mute)}
+.rule div.hit{background:var(--plate);color:var(--ink);outline:1px solid var(--line)}
+</style>
+<section class="slide" id="s5" data-t="Reading the Colour">
+  <div class="wrap">
+    <div class="head rv"><h2>Colour Is Decided by Ratios, So Brightness Barely Matters</h2>
+      <p>The firmware divides green and blue by red, then checks four rules in order. Drag the probe across the map, or move the red count, and watch the decision. Marks are the values noted during calibration and the readings in our logs.</p></div>
+    <div class="cols rv" style="--d:1">
+      <div class="panel fig" id="cdfig"><svg id="cdsvg" role="img" aria-label="Decision map of G over R against B over R, with regions for red, yellow, black and empty, and a draggable probe"></svg></div>
+      <div class="panel" style="display:grid;gap:14px;align-content:start">
+        <div class="res"><i id="cdsw"></i><span id="cdres">RED</span></div>
+        <div class="mute" id="cdbin" style="font-size:15px;margin-top:-8px">&rarr; bin A, &minus;90&deg;</div>
+        <div class="sl"><label for="cdr">Red count R <b id="cdrv">90</b></label><input id="cdr" type="range" min="0" max="200" step="1" value="90"></div>
+        <div class="rule" id="cdrule">
+          <div data-k="0"><b>1</b><span>R &lt; 58 and G/R &gt; 1.25 and B/R &gt; 1.15 &rarr; empty pad</span></div>
+          <div data-k="1"><b>2</b><span>R &lt; 58 &rarr; black</span></div>
+          <div data-k="2"><b>3</b><span>G/R &gt; 0.48 and B/R &lt; 0.40 &rarr; yellow</span></div>
+          <div data-k="3"><b>4</b><span>G/R &lt; 0.48 &rarr; red</span></div>
+          <div data-k="4"><b>&ndash;</b><span>otherwise &rarr; unknown, the arm stays put</span></div>
+        </div>
+        <p class="mute" style="font-size:14px;margin:0">25 blocks classified and sorted in automatic mode; 2 readings came back unknown and were rejected (orange dots).</p>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Khadija">The sensor gives raw red, green, blue and clear counts. Dividing by red makes the decision almost independent of lighting. Drag the probe from the red cluster at G/R 0.3 to the yellow cluster at 0.63. Then show the two unknown readings: yellow-like G/R but too much blue, so the arm refuses to move, which is the safe outcome. Lower R below 58 and everything becomes black or empty. A three-reading stability check and an empty-pad re-arm stop double sorting.</div>
+</section>
+
+<!-- 6 TRAJECTORIES -->
+<style>
+#tjfig{min-height:min(46vh,420px)}
+.warn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--plate)}
+.warn.bad{border-color:var(--red);color:var(--red)}
+.warn i{width:12px;height:12px;border-radius:50%;background:var(--good);flex:none}.warn.bad i{background:var(--red)}
+</style>
+<section class="slide" id="s6" data-t="Trajectories">
+  <div class="wrap">
+    <div class="head rv"><h2>Smooth Is Not the Same as Gentle: The Block Feels the Peak Acceleration</h2>
+      <p>If the paddle decelerates faster than friction can slow the block, &mu;g/r = 0.3 &times; 9.81 / 0.127 = 23.2 rad/s&sup2;, the block slides past its bin. Pick a profile, a bin and a move time.</p></div>
+    <div class="cols rv" style="--d:1">
+      <div class="panel fig" id="tjfig"><svg id="tjsvg" role="img" aria-label="Planned angle, velocity and acceleration against time, with the block slip limit"></svg></div>
+      <div class="panel" style="display:grid;gap:12px;align-content:start">
+        <div class="pre" id="tjp"><button data-k="0">Trapezoid</button><button data-k="1">Cubic</button><button data-k="2" class="on">Quintic</button></div>
+        <div class="pre" id="tjb"><button data-b="0" class="on">Bin A</button><button data-b="1">Bin B</button><button data-b="2">Bin C</button></div>
+        <div class="sl"><label for="tjT">Move time T <b id="tjTv">0.80 s</b></label><input id="tjT" type="range" min="0.2" max="3" step="0.05" value="0.8"></div>
+        <div class="kv"><div><b id="tjw">3.45</b><span>peak &omega;, rad/s</span></div><div><b id="tja">13.3</b><span>peak &alpha;, rad/s&sup2;</span></div><div><b id="tjpc">57 %</b><span>of slip limit</span></div></div>
+        <div class="warn" id="tjwarn"><i></i><span id="tjwt">Block stays on the paddle</span></div>
+        <p class="mute" style="font-size:14px;margin:0">At T = 0.8 s every profile stays under 60 % of the limit. At 0.2 s the firmware prints a slip warning: 61 to 212 rad/s&sup2;.</p>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Khadija">Start on quintic, bin A, 0.8 s: 13.3 rad/s squared, 57 percent of the limit. Switch to trapezoid: same move, lower peak acceleration, 10.4. The quintic is the only one with zero acceleration at both ends, but it is not the gentlest for the block. Drag T down to 0.2 s and the warning fires, exactly as the firmware does before the move.</div>
+</section>
+
+<!-- 7 CONTROL -->
+<style>
+#ctfig{min-height:220px}
+.flow path{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+.big{font:800 clamp(22px,2.3vw,32px)/1.15 "Schibsted Grotesk",system-ui,sans-serif;letter-spacing:-.01em}
+</style>
+<section class="slide" id="s7" data-t="Joint Control">
+  <div class="wrap">
+    <div class="head rv"><h2>Tracking: The Identified Plant, a PIDF and Feedforward</h2>
+      <p>The trajectory gives the reference angle, velocity and acceleration every 2 ms. The feedforward supplies the voltage the plant needs to follow them; the PIDF only corrects what is left.</p></div>
+    <div class="panel fig rv" id="ctfig" style="--d:1"><svg id="ctsvg" class="flow" role="img" aria-label="Block diagram: trajectory feeds feedforward and PIDF, summed into the motor plant, encoder feedback"></svg></div>
+    <div class="cols rv" style="--d:2">
+      <div class="panel" style="display:grid;gap:12px">
+        <div class="big">G(s) = 8.009 / [ s (s + 2.4465) ]</div>
+        <div class="big">u<sub>ff</sub> = (&alpha;<sub>r</sub> + 2.4465 &omega;<sub>r</sub>) / 8.009 + V<sub>C</sub> sgn(&omega;<sub>r</sub>)</div>
+        <p class="mute" style="font-size:15px;margin:0">Identified from voltage-step tests with two arm inertias. Coulomb friction T<sub>c</sub> = 0.0315 N&middot;m, so V<sub>C</sub> = T<sub>c</sub>/K<sub>1</sub> &asymp; 1.3 V.</p>
+      </div>
+      <div class="figs" style="align-content:start">
+        <div class="fg"><b>15.08</b><span>K<sub>p</sub></span></div><div class="fg"><b>25</b><span>K<sub>i</sub></span></div><div class="fg"><b>2.05</b><span>K<sub>d</sub>, T<sub>f</sub> = 0.03 s</span></div><div class="fg"><b>&plusmn;12 V</b><span>clamp, with anti-windup</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Khadija">Keep this short. The plant came from step tests on the rig, and the PIDF was tuned on it. The key part is the feedforward: plant inversion from the trajectory's own acceleration and velocity, and an optional Coulomb term V_C. Our simulation predicted V_C = 1.3 V would remove almost all the error; the hardware disagreed, which we will show in two slides. Hand over to Khizer.</div>
+</section>
+
+<!-- 8 ROS 2 -->
+<style>
+.ros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ros figure{margin:0;display:grid;gap:6px;align-content:start}
+.ros img{width:100%;aspect-ratio:16/9.4;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#fff}
+.ros figcaption{font-size:14px;color:var(--mute)}.ros figcaption b{color:var(--ink);display:block}
+@media(max-width:800px){.ros{grid-template-columns:minmax(0,1fr)}}
+.jt{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px}
+.jt div{border-top:1px solid var(--line);padding-top:8px;font-size:15px}.jt b{display:block}
+</style>
+<section class="slide" id="s8" data-t="ROS 2 Model">
+  <div class="wrap">
+    <div class="head rv"><h2>From SolidWorks to a ROS 2 Lyrical Package</h2>
+      <p>Coordinate systems built on the arm geometry, exported with SW2URDF; masses and inertias from the materials; joint damping and friction from the identified plant.</p></div>
+    <div class="ros rv" style="--d:1">
+      <figure><img src="img/cad.jpg" alt="SolidWorks assembly with CS_joint and CS_sweep coordinate systems"><figcaption><b>1. SolidWorks</b>CS_joint on the shaft, CS_sweep on the paddle, both rotating with the arm</figcaption></figure>
+      <figure><img src="img/rviz.jpg" alt="RViz showing the robot with the joint state publisher slider"><figcaption><b>2. RViz2</b>robot_state_publisher and the joint slider; the sign check happened here</figcaption></figure>
+      <figure><img src="img/rqt.jpg" alt="rqt_graph of the running nodes"><figcaption><b>3. Node graph</b>/joint_states &rarr; robot_state_publisher &rarr; /tf &rarr; RViz</figcaption></figure>
+    </div>
+    <div class="jt rv" style="--d:2">
+      <div><b>arm_joint, revolute</b>origin z 0.088 m, limits 0 to 1.6 rad, effort 0.3 N&middot;m (stall at 12 V)</div>
+      <div><b>damping 0.0026, friction 0.0315</b>mechanical part of b, and T<sub>c</sub> from identification</div>
+      <div><b>tool0, added by hand</b>(0.120, 0, &minus;0.088) m: the paddle centre at plate level</div>
+    </div>
+  </div>
+  <div class="note" data-who="Khizer">Three steps: CAD with coordinate systems that rotate with the arm, the exporter, then RViz. Two details examiners like: the SolidWorks inertia is ten times smaller than the identified J because the CAD has no rotor or gears; and the joint friction and damping in the URDF are the identified values, not defaults.</div>
+</section>
+
+<!-- 9 GAZEBO -->
+<style>
+.gz{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.gz{grid-template-columns:minmax(0,1fr)}}
+.gz .media{aspect-ratio:1040/592}
+.steps{display:grid;gap:0}
+.steps div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.steps div span:first-child{color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<section class="slide" id="s9" data-t="Gazebo Simulation">
+  <div class="wrap">
+    <div class="head rv"><h2>In Gazebo Sim, a ROS Node Runs the Same Sorting Cycle</h2>
+      <p>sweep_demo.launch.py starts Gazebo, spawns a Gazebo version of the URDF, bridges /arm_cmd and /joint_states, and runs sweep_sequence.py.</p></div>
+    <div class="gz rv" style="--d:1">
+      <div class="media"><video id="gzv" src="media/gz.mp4" poster="img/gz_poster.jpg" muted loop playsinline controls preload="metadata"></video><span class="tag">Recorded run, 2&times; speed</span></div>
+      <div class="panel" style="display:grid;gap:10px">
+        <h3>Logged Cycle (Wall Clock, &plusmn;0.1 s)</h3>
+        <div class="steps">
+          <div><span>Red, 90&deg;</span><span>4.40 s out, 4.42 s back</span></div>
+          <div><span>Yellow, 50&deg;</span><span>2.49 s out, 2.56 s back</span></div>
+          <div><span>Black, 30&deg;</span><span>1.45 s out, 1.57 s back</span></div>
+        </div>
+        <p style="font-size:15px;margin:0">JointPositionController with velocity commands capped at 0.5 rad/s; the arm moved at about 0.36 rad/s. Gazebo&rsquo;s real-time factor dropped well below 100 % under software rendering (about 64 % in the clip).</p>
+        <p class="mute" style="font-size:14px;margin:0">It checks the sequence, the joint direction and the paddle&ndash;block contact. It does not use the IK offset or the quintic profile: that is the next step, with gz_ros2_control.</p>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Khizer">Let the clip run. Point out what changed in the Gazebo URDF: a fixed world joint, box collisions instead of meshes for stable contact, a wooden blade like the real one, and the position controller plugin. URDF angles are positive, 90, 50 and 30, the negative of the firmware angles. Be honest about the limits: constant-speed motion and no IK offset, so blocks land about 6 degrees past their pads.</div>
+</section>
+
+<!-- 10 HARDWARE DEMO -->
+<style>
+.hw{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:800px){.hw{grid-template-columns:minmax(0,1fr)}}
+.hw .media{aspect-ratio:478/850;max-height:68vh;margin:0 auto;width:100%}
+</style>
+<section class="slide" id="s10" data-t="On the Hardware">
+  <div class="wrap">
+    <div class="head rv"><h2>On the Rig, the Arm Sorts by Itself</h2>
+      <p>Automatic mode: the sensor waits for an empty pad, sees a block for three readings in a row, and the arm sweeps it to its bin and returns.</p></div>
+    <div class="hw rv" style="--d:1">
+      <div class="media"><video id="hwv" src="media/hw.mp4" poster="img/hw_poster.jpg" muted loop playsinline controls preload="metadata"></video></div>
+      <div style="display:grid;gap:18px">
+        <div class="figs">
+          <div class="fg"><b>25</b><span>blocks sorted in automatic mode</span></div>
+          <div class="fg"><b>73</b><span>forward moves logged, one point every 10 ms</span></div>
+          <div class="fg"><b class="r">&le; 7 mm</b><span>stopping error at the pad, every sort move at T = 0.8 s</span></div>
+          <div class="fg"><b>2</b><span>unknown readings, rejected without moving</span></div>
+        </div>
+        <div class="panel" style="display:grid;gap:8px">
+          <h3>Stopping Error by Bin, Quintic, 0.8 s</h3>
+          <div id="binbars"></div>
+          <p class="mute" style="font-size:14px;margin:0">Negative: the paddle stopped short. Short moves stop shorter, because more of the move is spent slow, where stiction wins.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Ebad">Play the video: red goes farthest to A, yellow to the middle, black nearest. Then the numbers: 25 blocks, every sort move within 7 mm, which is small against a 22 to 25 mm block. Bin A stops 0.7 mm short on average, B 3.1, C 5.1. Hand over to Farhan for the logs.</div>
+</section>
+
+<!-- 11 LOG REPLAY -->
+<style>
+#rpfig{min-height:min(46vh,420px)}
+.rpside{display:grid;gap:12px;align-content:start}
+#rpdial{width:100%;aspect-ratio:385/210;background:var(--plate);border:1px solid var(--line);border-radius:12px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute)}
+.leg i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+</style>
+<section class="slide" id="s11" data-t="Logged Runs">
+  <div class="wrap">
+    <div class="head rv"><h2>Replaying the Logs: Feedforward Matters, 1.3 V of Friction Compensation Is Too Much</h2>
+      <p>Every trace here is a real run from the serial log, 10 ms per point. Dashed: our firmware simulation for the same setting.</p></div>
+    <div class="cols rv" style="--d:1">
+      <div class="panel" style="display:grid;gap:8px">
+        <div class="leg"><span><i style="background:var(--ink)"></i>reference</span><span><i style="background:var(--red)"></i>logged angle / error</span><span><i style="background:var(--steel)"></i>simulation</span></div>
+        <div class="fig" id="rpfig"><svg id="rpsvg" role="img" aria-label="Logged joint angle and tracking error against time, with the simulation dashed"></svg></div>
+      </div>
+      <div class="rpside panel">
+        <div class="pre" id="rpb"><button data-b="A" class="on">Bin A</button><button data-b="C">Bin C</button></div>
+        <div class="pre" id="rps"><button data-s="noFF">No FF</button><button data-s="quintic" class="on">FF, V<sub>C</sub> 0</button><button data-s="vc">FF, V<sub>C</sub> 1.3</button><button data-s="trapezoid">Trapezoid</button><button data-s="cubic">Cubic</button></div>
+        <div class="pre" id="rpr"><button data-r="0" class="on">Run 1</button><button data-r="1">Run 2</button><button data-r="2">Run 3</button><button id="rpplay">&#9654; Replay</button></div>
+        <svg id="rpdial" viewBox="-175 -40 385 210" aria-hidden="true"></svg>
+        <div class="kv"><div><b id="rpm">&ndash;</b><span>peak error, mrad</span></div><div><b id="rpd">&ndash;</b><span>after dwell, mm at pad</span></div><div><b id="rpu">&ndash;</b><span>peak voltage, V</span></div></div>
+        <p class="mute" style="font-size:14px;margin:0" id="rpsim"></p>
+      </div>
+    </div>
+  </div>
+  <div class="note" data-who="Farhan">Start on bin A, FF with V_C zero: the arm lags at the start, catches up, stops within 4 mm. Switch to No FF: lag up to 256 mrad and a 7 to 15 mm overshoot. Switch to V_C 1.3: the arm runs ahead at the start and stops 2 to 7 mm past, then stiction holds it there. The dashed simulation predicted nearly perfect tracking with 1.3 V; the real friction is lower at the end of the move. Try bin C: short moves stop short.</div>
+</section>
+
+<!-- 12 WHAT THE DATA SAYS -->
+<style>
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(7.5em,11em) minmax(0,1fr) 5em;gap:12px;align-items:center;font-size:15px}
+.bar .tr{position:relative;height:26px;background:var(--plate);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.bar .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.bar .tr u{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink);text-decoration:none}
+.bar b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="slide" id="s12" data-t="What the Data Says">
+  <div class="wrap">
+    <div class="head rv"><h2>The Model Gets the Shape Right and the Size Wrong</h2>
+      <p>Bin A, T = 0.8 s, mean of three logged runs. White tick: the simulation&rsquo;s prediction for the same setting.</p></div>
+    <div class="two rv" style="--d:1">
+      <div class="panel bars" id="bars1"><h3>Peak Tracking Error, mrad</h3></div>
+      <div class="panel bars" id="bars2"><h3>Move Time, Bin A, Quintic: Peak Error, mrad</h3></div>
+    </div>
+    <div class="figs rv" style="--d:2">
+      <div class="fg"><b>1.5&ndash;1.9&times;</b><span>hardware peak error over simulated, with V<sub>C</sub> = 0</span></div>
+      <div class="fg"><b>1.7&times;</b><span>less peak error with V<sub>C</sub> = 1.3 V, where 15&times; was predicted</span></div>
+      <div class="fg"><b class="r">12 V</b><span>saturated at T = 0.2 s; slip limit exceeded up to 9&times;</span></div>
+      <div class="fg"><b>0.8 s</b><span>kept as default: 4.9 V, within 4.4 mm on bin A</span></div>
+    </div>
+  </div>
+  <div class="note" data-who="Khizer">Left: friction, not the profile, sets the error, in both simulation and hardware, but the hardware error is about twice as large and friction compensation helps far less than predicted, because real friction varies with position and direction. Right: 0.2 s saturates the driver and would throw the block; 2 and 3 s need half the voltage but do not track better, because the arm sticks and slips at low speed. 0.8 s is the sweet spot.</div>
+</section>
+
+<!-- 13 CLOSE -->
+<style>
+#s13 h2{font-size:clamp(40px,5.2vw,78px)}
+.nx{display:flex;flex-wrap:wrap;gap:8px}
+#closefig{aspect-ratio:380/345;max-height:70vh;width:100%;max-width:560px;justify-self:end}
+#s13 .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center}
+@media(max-width:900px){#s13 .wrap{grid-template-columns:minmax(0,1fr)}#closefig{justify-self:stretch;max-width:none}}
+</style>
+<section class="slide" id="s13" data-t="Questions">
+  <div class="wrap">
+    <div style="display:grid;gap:18px">
+      <h2 class="rv">Questions?</h2>
+      <div class="figs rv" style="--d:1">
+        <div class="fg"><b>&delta; = 5.65&deg;</b><span>paddle-offset correction in the IK</span></div>
+        <div class="fg"><b>57 %</b><span>of the slip limit at T = 0.8 s, bin A</span></div>
+        <div class="fg"><b class="r">&le; 7 mm</b><span>stopping error on the rig</span></div>
+        <div class="fg"><b>25</b><span>blocks sorted by colour</span></div>
+      </div>
+      <div class="nx rv" style="--d:2"><span class="chip"><span>Next: retune V<sub>C</sub> to 0.8&ndash;1.0 V or fade it out</span></span><span class="chip">gz_ros2_control with the same trajectories</span><span class="chip">Automatic colour calibration</span><span class="chip">A conveyor for moving blocks</span></div>
+      <p class="mute rv" style="--d:3">Ebad Naeem &middot; Farhan Shahid &middot; Khadija Siddiqui &middot; Khizer Kashif. The rig is here: ask us to sort a block.</p>
+    </div>
+    <div class="panel fig rv" id="closefig" style="--d:2;padding:0;background:var(--plate)"><svg id="closesvg" viewBox="-170 -165 380 345" aria-hidden="true"></svg></div>
+  </div>
+  <div class="note" data-who="All">Offer a live sort. Likely questions: why stop short instead of commanding the pad angle (the block rides ahead of the paddle face); why quintic if trapezoid is gentler (zero end acceleration, no jerk at start); why the hardware error is larger than simulated (position-dependent friction and the block load); why Gazebo does not use the IK offset yet (position-controller demo, gz_ros2_control next).</div>
+</section>
+</main>
+
+<nav class="hud" aria-label="Slide navigation">
+  <svg id="dial" viewBox="-12 -6 108 62" aria-label="Progress: the arm sweeps toward bin A as the talk advances"></svg>
+  <span class="ttl" id="ttl"></span><span class="sp"></span>
+  <span id="clock" title="Elapsed time; click to reset">0:00</span>
+  <span class="mute" id="cnt" style="font-variant-numeric:tabular-nums;font-size:14px"></span>
+  <button id="prev" aria-label="Previous slide">&larr;</button><button id="next" aria-label="Next slide">&rarr;</button>
+  <button id="nb" aria-pressed="false">Notes</button><button id="fs">Full screen</button>
+</nav>
+<aside class="notes" id="notes" hidden><div class="who"><b id="nw"></b><span class="mute" id="nt"></span></div><div id="nx"></div></aside>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const D2R=Math.PI/180, RP=127, LARM=120, DEL=Math.asin(12.5/127)/D2R;
+const COLS=['var(--red)','var(--yel)','var(--blk)'], PADS=[-90,-50,-30], NAMES=['A','B','C'], CN=['Red','Yellow','Black'];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const shape=(k,u)=>{u=Math.min(1,Math.max(0,u));
+  if(k===0){if(u<1/3)return[2.25*u*u,4.5*u,4.5];if(u<2/3)return[.25+1.5*(u-1/3),1.5,0];const v=1-u;return[1-2.25*v*v,4.5*v,-4.5]}
+  if(k===1)return[3*u*u-2*u**3,6*u-6*u*u,6-12*u];
+  return[u**3*(10+u*(-15+6*u)),30*u*u*(1-u)**2,60*u*(1-u)*(1-2*u)]};
+const P=(r,a)=>[r*Math.cos(a*D2R),-r*Math.sin(a*D2R)];
+const f1=v=>v.toFixed(1).replace('-','\u2212'), f3=v=>v.toFixed(3).replace('-','\u2212');
+
+/* ---------- top-view rig drawing (mm, firmware angles, screen y down) ---------- */
+function rig(o){
+  const th=o.th||0, s=[];
+  s.push(`<defs><radialGradient id="lg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff4dc" stop-opacity=".9"/><stop offset="1" stop-color="#fff4dc" stop-opacity="0"/></radialGradient></defs>`);
+  for(let g=-160;g<=200;g+=20)s.push(`<line x1="${g}" y1="-163" x2="${g}" y2="178" stroke="rgba(255,255,255,${g%100?.035:.07})"/>`);
+  for(let g=-160;g<=170;g+=20)s.push(`<line x1="-168" y1="${g}" x2="208" y2="${g}" stroke="rgba(255,255,255,${g%100?.035:.07})"/>`);
+  // workspace sector
+  const a0=P(140,0),a1=P(140,-90),b0=P(100,0),b1=P(100,-90);
+  s.push(`<path d="M${b0} L${a0} A140 140 0 0 1 ${a1} L${b1} A100 100 0 0 0 ${b0}Z" fill="rgba(255,255,255,.055)" stroke="rgba(255,255,255,.08)"/>`);
+  for(let a=0;a>=-90;a-=10){const p=P(146,a),q=P(a%30?150:154,a);s.push(`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="var(--mute)" stroke-width="${a%30?.8:1.4}"/>`)}
+  // pads
+  PADS.forEach((a,i)=>{const p=P(RP,a);s.push(`<circle cx="${p[0]}" cy="${p[1]}" r="18" fill="none" stroke="${COLS[i]}" stroke-width="2.2" stroke-dasharray="4 3"/>`);
+    const l=P(RP+(i?34:0),a);s.push(`<text x="${l[0]+(i?0:0)}" y="${l[1]+(i?5:34)}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${NAMES[i]}</text>`)});
+  // infeed mark
+  const inf=P(RP,-DEL);s.push(`<circle cx="${inf[0]}" cy="${inf[1]}" r="2" fill="var(--mute)"/>`);
+  if(o.label!==false){const t=P(RP+40,-DEL);s.push(`<text x="${t[0]}" y="${t[1]-14}" text-anchor="middle">infeed</text>`)}
+  // blocks resting
+  (o.blocks||[]).forEach(b=>{s.push(block(b.r??RP,b.a,b.c,b.o??1))});
+  // base portal (motor bracket) under arm
+  s.push(`<rect x="-16" y="-14" width="32" height="28" rx="3" fill="#5d636d"/><rect x="-16" y="-14" width="32" height="4" rx="2" fill="rgba(255,255,255,.18)"/>`);
+  s.push(`<g transform="translate(7 9) rotate(${-th})" opacity=".45"><rect x="-152" y="-7" width="304" height="14" rx="7" fill="#000"/></g>`);
+  // arm
+  const c=Math.cos(-th*D2R),n=Math.sin(-th*D2R);
+  s.push(`<g transform="rotate(${-th})">`+
+    `<rect x="-152" y="-7" width="304" height="14" rx="7" fill="#08090b" stroke="rgba(255,255,255,.22)" stroke-width="1"/><rect x="-150" y="-6" width="300" height="3" rx="1.5" fill="rgba(255,255,255,.10)"/>`+
+    `<circle cx="-136" cy="0" r="11" fill="var(--steel)"/><circle cx="-136" cy="0" r="5" fill="var(--blk)"/>`+
+    `<circle cx="136" cy="0" r="11" fill="var(--steel)"/><circle cx="136" cy="0" r="5" fill="var(--blk)"/>`+
+    `<rect x="113" y="-6" width="14" height="12" rx="1.5" fill="var(--pcb)"/>`+
+    (o.led?`<circle cx="120" cy="0" r="26" fill="${o.led}" opacity=".28"/>`:`<circle cx="120" cy="0" r="12" fill="url(#lg)" opacity=".5"/>`)+`<circle cx="120" cy="0" r="${o.led?6:2.5}" fill="${o.led||'#fff8d8'}" opacity="${o.led?.95:.85}"/>`+
+    `<rect x="${120-2}" y="7" width="3.5" height="12" fill="var(--wood)"/>`+
+    `</g>`);
+  s.push(`<circle cx="0" cy="0" r="9" fill="var(--steel)"/><circle cx="0" cy="0" r="3.5" fill="var(--blk)"/>`);
+  if(o.moving)s.push(block(o.moving.r??RP,o.moving.a,o.moving.c,1));
+  if(o.extra)s.push(o.extra);
+  return s.join('');
+}
+function block(r,a,c,op){const p=P(r,a);return `<g transform="translate(${p[0]} ${p[1]}) rotate(${-a})" opacity="${op}"><rect x="-7" y="-5" width="22" height="22" rx="3" fill="#000" opacity=".45"/>${c<2?`<rect x="-16" y="-16" width="32" height="32" rx="8" fill="${COLS[c]}" opacity=".16"/>`:''}<rect x="-11" y="-11" width="22" height="22" rx="2.5" fill="${COLS[c]}" stroke="${c===2?'rgba(255,255,255,.45)':'rgba(0,0,0,.25)'}"/><rect x="-11" y="-11" width="22" height="6" rx="2" fill="rgba(255,255,255,.18)"/></g>`}
+
+/* ---------- a sorting cycle animator ---------- */
+function sorter(svg,opt){
+  const st={piles:[],phase:'idle',t0:0,c:0,th:0,cmd:0,auto:opt.auto,corr:true,slow:1,cb:opt.cb};
+  st.send=(c)=>{if(st.phase!=='idle'&&st.phase!=='wait')return;st.c=c;st.phase='arrive';st.t0=performance.now()};
+  st.draw=(now)=>{
+    let led=null,mov=null,th=0;const T=800*st.slow, el=now-st.t0;
+    const phi=PADS[st.c], cmd=phi+(st.corr?DEL:0);
+    if(st.phase==='idle'&&st.auto&&el>700){st.send(st.nextC=((st.nextC??-1)+1+(Math.random()<.35?1:0))%3)}
+    if(st.phase==='arrive'){const k=Math.min(1,el/(400*st.slow));mov={a:-DEL,c:st.c,r:RP+60*(1-k)**2};if(k>=1){st.phase='sense';st.t0=now}}
+    else if(st.phase==='sense'){mov={a:-DEL,c:st.c};led=(Math.floor(el/120)%2)?['#ff6a5c','#ffd34d','#f4f4f4'][st.c]:null;if(el>520*st.slow){st.phase='out';st.t0=now}}
+    else if(st.phase==='out'){const s=shape(2,el/T)[0];th=cmd*s;mov={a:th-DEL,c:st.c};if(el>=T){st.phase='dwell';st.t0=now;st.piles.push({a:cmd-DEL,c:st.c,r:RP});if(st.piles.length>9)st.piles.shift();st.cb&&st.cb(st)}}
+    else if(st.phase==='dwell'){th=cmd;if(el>300*st.slow){st.phase='back';st.t0=now}}
+    else if(st.phase==='back'){th=cmd*(1-shape(2,el/T)[0]);if(el>=T){st.phase='idle';st.t0=now}}
+    st.th=th;
+    svg.innerHTML=rig({th,blocks:st.piles,moving:mov,led,label:opt.label});
+  };
+  return st;
+}
+
+/* ---------- hero, close ---------- */
+const hero=sorter($('herosvg'),{auto:true}), close=sorter($('closesvg'),{auto:true,label:false});
+
+/* ---------- frames viewer ---------- */
+function drawFrames(){
+  const th=+$('frq').value, svg=$('frsvg');
+  const tp=P(LARM,th), ax=P(48,th), ay=P(48,th+90);
+  const ex=`<g stroke-width="2.4" fill="none">`+
+   `<line x1="0" y1="0" x2="60" y2="0" stroke="var(--red)" stroke-dasharray="5 4" opacity=".7"/><line x1="0" y1="0" x2="0" y2="-60" stroke="var(--good)" stroke-dasharray="5 4" opacity=".7"/>`+
+   `<line x1="0" y1="0" x2="${ax[0]}" y2="${ax[1]}" stroke="var(--red)"/><line x1="0" y1="0" x2="${ay[0]}" y2="${ay[1]}" stroke="var(--good)"/>`+
+   `<path d="M38 0 A38 38 0 0 1 ${P(38,th)}" stroke="var(--ink)" stroke-width="1.4"/>`+
+   `<line x1="${tp[0]}" y1="0" x2="${tp[0]}" y2="${tp[1]}" stroke="var(--mute)" stroke-dasharray="3 3" stroke-width="1"/><line x1="0" y1="${tp[1]}" x2="${tp[0]}" y2="${tp[1]}" stroke="var(--mute)" stroke-dasharray="3 3" stroke-width="1"/>`+
+   `</g><circle cx="${tp[0]}" cy="${tp[1]}" r="6" fill="var(--red)" stroke="var(--plate)" stroke-width="2"/>`+
+   `<text x="64" y="4" style="fill:var(--red);font-weight:700">x\u2080</text><text x="4" y="-64" style="fill:var(--good);font-weight:700">y\u2080</text>`+
+   `<text x="${P(56,th)[0]}" y="${P(56,th)[1]+4}" style="fill:var(--red);font-weight:700">x\u2081</text><text x="${P(56,th+90)[0]+4}" y="${P(56,th+90)[1]}" style="fill:var(--good);font-weight:700">y\u2081</text>`+
+   `<text x="${tp[0]-14}" y="${tp[1]+24}" text-anchor="end" style="fill:var(--ink);font-weight:700">tool0</text><text x="${P(44,th/2)[0]+4}" y="${P(44,th/2)[1]+4}" style="fill:var(--ink)">\u03b8</text>`;
+  svg.innerHTML=rig({th,label:false,extra:ex});
+  const c=Math.cos(th*D2R),s=Math.sin(th*D2R);
+  $('frqv').textContent=f1(th)+'\u00b0';$('frdh').textContent=f1(th)+'\u00b0';
+  $('frx').textContent=f3(.12*c);$('fry').textContent=f3(.12*s);$('fru').textContent=f3(-th*D2R);
+  const M=[[c,-s,0,.12*c],[s,c,0,.12*s],[0,0,1,0],[0,0,0,1]];
+  $('frmat').innerHTML=M.flat().map(v=>`<span>${(Math.abs(v)<5e-4?0:v).toFixed(3).replace('-','\u2212')}</span>`).join('');
+}
+$('frq').addEventListener('input',drawFrames);
+
+/* ---------- sorting sim ---------- */
+const so=sorter($('sosvg'),{auto:false,cb:st=>{const err=st.corr?0:RP*DEL*D2R;$('soerr').textContent=err.toFixed(1)+' mm';$('soerr').style.color=err?'var(--red)':''}});
+document.querySelectorAll('#sobk button').forEach(b=>b.addEventListener('click',()=>{
+  const c=+b.dataset.c;so.corr=$('sooff').checked;so.slow=$('soslow').checked?4:1;
+  $('sophi').textContent=f1(PADS[c]).replace('.0','')+'\u00b0';$('soth').textContent=(PADS[c]+(so.corr?DEL:0)).toFixed(2).replace('-','\u2212')+'\u00b0';
+  document.querySelectorAll('#sobk button').forEach(x=>x.classList.toggle('on',x===b));so.send(c)}));
+
+/* ---------- colour decision map ---------- */
+const CD={gr:.30,br:.25,drag:false};
+const PTS=[{gr:1.0,br:.9,t:'black (R \u2248 48)'},{gr:1.45,br:1.30,t:'empty pad'}];
+const SPAN=[[.28,.32,'red','var(--red)'],[.63,.64,'yellow','var(--yel)']];
+const UNK=[{gr:.63,br:.45},{gr:.66,br:.63}];
+function classify(R,gr,br){if(R<58&&gr>1.25&&br>1.15)return 0;if(R<58)return 1;if(gr>.48&&br<.40)return 2;if(gr<.48)return 3;return 4}
+function drawCD(){
+  const svg=$('cdsvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const R=+$('cdr').value,m={l:46,r:12,t:12,b:40},X=v=>m.l+v/1.6*(W-m.l-m.r),Y=v=>H-m.b-v/1.5*(H-m.t-m.b);
+  let s='';
+  if(R<58){s+=`<rect x="${X(0)}" y="${Y(1.5)}" width="${X(1.6)-X(0)}" height="${Y(0)-Y(1.5)}" fill="rgba(255,255,255,.06)"/>`;
+    s+=`<rect x="${X(1.25)}" y="${Y(1.5)}" width="${X(1.6)-X(1.25)}" height="${Y(1.15)-Y(1.5)}" fill="var(--panel)" stroke="var(--mute)" stroke-dasharray="4 3"/>`;
+    s+=`<text x="${X(1.42)}" y="${Y(1.38)}" text-anchor="middle">empty</text><text x="${X(.4)}" y="${Y(1.2)}" text-anchor="middle" style="fill:var(--ink);font-weight:700">black</text>`}
+  else{s+=`<rect x="${X(0)}" y="${Y(1.5)}" width="${X(.48)-X(0)}" height="${Y(0)-Y(1.5)}" fill="var(--red)" opacity=".16"/>`;
+    s+=`<rect x="${X(.48)}" y="${Y(.40)}" width="${X(1.6)-X(.48)}" height="${Y(0)-Y(.40)}" fill="var(--yel)" opacity=".28"/>`;
+    s+=`<text x="${X(.24)}" y="${Y(1.2)}" text-anchor="middle" style="fill:var(--red);font-weight:700">red</text><text x="${X(1.05)}" y="${Y(.2)}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">yellow</text><text x="${X(1.25)}" y="${Y(.68)}" text-anchor="middle">unknown</text>`}
+  for(let v=0;v<=1.6;v+=.4)s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${Y(0)}" y2="${Y(1.5)}" stroke="var(--line)"/><text x="${X(v)}" y="${H-m.b+18}" text-anchor="middle">${v.toFixed(1)}</text>`;
+  for(let v=0;v<=1.5;v+=.5)s+=`<line x1="${X(0)}" x2="${X(1.6)}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  s+=`<text x="${(W+m.l)/2}" y="${H-6}" text-anchor="middle">G / R</text><text transform="translate(14 ${(H-m.b)/2}) rotate(-90)" text-anchor="middle">B / R</text>`;
+  PTS.forEach(p=>{s+=`<circle cx="${X(p.gr)}" cy="${Y(p.br)}" r="5" fill="var(--ink)" opacity=".75"/>`;if(p.t)s+=`<text x="${X(p.gr)+8}" y="${Y(p.br)-8}">${p.t}</text>`});
+  SPAN.forEach(([a,b,t,c])=>{s+=`<rect x="${X(a)-3}" y="${Y(0)-9}" width="${X(b)-X(a)+6}" height="9" rx="3" fill="${c}" stroke="var(--ink)" stroke-width="1"/><text x="${(X(a)+X(b))/2}" y="${Y(0)-14}" text-anchor="middle" style="fill:var(--ink)">${t} G/R</text>`});
+  UNK.forEach(p=>{s+=`<circle cx="${X(p.gr)}" cy="${Y(p.br)}" r="6" fill="#ff8a1f" stroke="var(--panel)" stroke-width="2"/>`});
+  const k=classify(R,CD.gr,CD.br),pc=['var(--panel)','var(--blk)','var(--yel)','var(--red)','#ff8a1f'][k];
+  s+=`<g style="cursor:grab"><circle cx="${X(CD.gr)}" cy="${Y(CD.br)}" r="22" fill="${pc}" opacity=".18"/><circle cx="${X(CD.gr)}" cy="${Y(CD.br)}" r="11" fill="${pc}" stroke="var(--ink)" stroke-width="2.5"/></g>`;
+  svg.innerHTML=s;svg._map={X,Y,m,W,H};
+  const name=['EMPTY','BLACK','YELLOW','RED','UNKNOWN'][k];$('cdres').textContent=name;$('cdsw').style.background=pc;
+  $('cdbin').textContent=k===3?'\u2192 bin A, \u221290\u00b0':k===2?'\u2192 bin B, \u221250\u00b0':k===1?'\u2192 bin C, \u221230\u00b0':k===0?'no block: wait':'no bin: remove the block';
+  document.querySelectorAll('#cdrule div').forEach(d=>d.classList.toggle('hit',+d.dataset.k===k));
+  $('cdrv').textContent=R;
+}
+const cdsvg=$('cdsvg');
+function cdMove(e){const mp=cdsvg._map;if(!mp)return;const b=cdsvg.getBoundingClientRect();const x=e.clientX-b.left,y=e.clientY-b.top;
+  CD.gr=Math.min(1.6,Math.max(0,(x-mp.m.l)/(mp.W-mp.m.l-mp.m.r)*1.6));CD.br=Math.min(1.5,Math.max(0,(mp.H-mp.m.b-y)/(mp.H-mp.m.t-mp.m.b)*1.5));drawCD()}
+cdsvg.addEventListener('pointerdown',e=>{CD.drag=true;cdsvg.setPointerCapture(e.pointerId);cdMove(e)});
+cdsvg.addEventListener('pointermove',e=>{if(CD.drag)cdMove(e)});
+cdsvg.addEventListener('pointerup',()=>CD.drag=false);
+$('cdr').addEventListener('input',drawCD);
+const roCD=new ResizeObserver(drawCD);roCD.observe(cdsvg);
+
+/* ---------- trajectory explorer ---------- */
+const TJ={k:2,b:0};
+function drawTJ(){
+  const svg=$('tjsvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const T=+$('tjT').value,d=(PADS[TJ.b]+DEL)*D2R,ad=Math.abs(d),lim=.3*9.81/.127;
+  const n=160,ts=[...Array(n+1)].map((_,i)=>i/n*T),S=ts.map(t=>shape(TJ.k,t/T));
+  const peakw=ad*Math.max(...S.map(s=>s[1]))/T,peaka=ad*Math.max(...S.map(s=>Math.abs(s[2])))/T/T;
+  const pw=[{lab:'\u03b8 (deg)',v:S.map(s=>d*s[0]/D2R),lo:-90,hi:0},{lab:'\u03c9 (rad/s)',v:S.map(s=>-ad*s[1]/T)},{lab:'\u03b1 (rad/s\u00b2)',v:S.map(s=>-ad*s[2]/T/T),lim:true}];
+  const gap=14,ph=(H-30-gap*2)/3,m={l:58,r:14};let o='';
+  pw.forEach((p,i)=>{const y0=i*(ph+gap)+6;let lo=p.lo??Math.min(...p.v,0),hi=p.hi??Math.max(...p.v,0);
+    if(p.lim){lo=Math.min(lo,-lim*1.25);hi=Math.max(hi,lim*1.25)}if(hi-lo<1e-6){hi+=1;lo-=1}
+    const X=t=>m.l+t/T*(W-m.l-m.r),Y=v=>y0+ph-(v-lo)/(hi-lo)*ph;
+    o+=`<rect x="${m.l}" y="${y0}" width="${W-m.l-m.r}" height="${ph}" fill="none" stroke="var(--line)"/>`;
+    o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
+    if(p.lim){o+=`<rect x="${m.l}" y="${y0}" width="${W-m.l-m.r}" height="${Math.max(0,Y(lim)-y0)}" fill="var(--red)" opacity=".1"/><rect x="${m.l}" y="${Y(-lim)}" width="${W-m.l-m.r}" height="${Math.max(0,y0+ph-Y(-lim))}" fill="var(--red)" opacity=".1"/>`;
+      o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--red)" stroke-dasharray="5 4"/><line x1="${m.l}" x2="${W-m.r}" y1="${Y(-lim)}" y2="${Y(-lim)}" stroke="var(--red)" stroke-dasharray="5 4"/><text x="${W-m.r-6}" y="${Y(lim)-5}" text-anchor="end" style="fill:var(--red)">slip limit \u00b123.2</text>`}
+    o+=`<path d="${p.v.map((v,j)=>(j?'L':'M')+X(ts[j]).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" stroke="${['var(--ink)','var(--ink)','var(--red)'][i]}" stroke-width="2.4"/>`;
+    o+=`<text x="${m.l-8}" y="${y0+12}" text-anchor="end">${hi.toFixed(i?0:0)}</text><text x="${m.l-8}" y="${y0+ph}" text-anchor="end">${lo.toFixed(0)}</text><text x="${m.l+8}" y="${y0+16}" style="fill:var(--ink);font-weight:600">${p.lab}</text>`;
+    if(i===2)[0,.5,1].forEach(f=>o+=`<text x="${X(f*T)}" y="${y0+ph+18}" text-anchor="middle">${(f*T).toFixed(2)} s</text>`)});
+  svg.innerHTML=o;
+  $('tjTv').textContent=T.toFixed(2)+' s';$('tjw').textContent=peakw.toFixed(2);$('tja').textContent=peaka.toFixed(1);
+  const pc=peaka/lim*100;$('tjpc').textContent=pc.toFixed(0)+' %';const bad=peaka>lim;
+  $('tjwarn').classList.toggle('bad',bad);$('tjwt').textContent=bad?`Slip warning: ${(peaka/lim).toFixed(1)}\u00d7 the limit, the block slides past bin ${NAMES[TJ.b]}`:'Block stays on the paddle';
+}
+document.querySelectorAll('#tjp button').forEach(b=>b.addEventListener('click',()=>{TJ.k=+b.dataset.k;document.querySelectorAll('#tjp button').forEach(x=>x.classList.toggle('on',x===b));drawTJ()}));
+document.querySelectorAll('#tjb button').forEach(b=>b.addEventListener('click',()=>{TJ.b=+b.dataset.b;document.querySelectorAll('#tjb button').forEach(x=>x.classList.toggle('on',x===b));drawTJ()}));
+$('tjT').addEventListener('input',drawTJ);
+const roTJ=new ResizeObserver(drawTJ);roTJ.observe($('tjsvg'));
+
+/* ---------- control block diagram ---------- */
+function drawCT(){
+  const svg=$('ctsvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const bx=(x,y,w,h,t,sub,acc)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="var(--panel)" stroke="${acc||'var(--ink)'}" stroke-width="1.6"/><text x="${x+w/2}" y="${y+h/2-(sub?3:-5)}" text-anchor="middle" style="fill:var(--ink);font-weight:700;font-size:14px">${t}</text>${sub?`<text x="${x+w/2}" y="${y+h/2+15}" text-anchor="middle">${sub}</text>`:''}`;
+  const u=W/100,yM=H*.58,h=54;
+  let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>`;
+  s+=bx(1*u,yM-h/2,15*u,h,'Trajectory','\u03b8r, \u03c9r, \u03b1r');
+  s+=bx(26*u,yM-h/2,15*u,h,'PIDF','Kp Ki Kd Tf');
+  s+=bx(26*u,H*.08,15*u,h,'Feedforward','plant inverse + VC','var(--red)');
+  s+=`<circle cx="${50*u}" cy="${yM}" r="13" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.6"/><text x="${50*u}" y="${yM+5}" text-anchor="middle" style="fill:var(--ink);font-weight:700">+</text>`;
+  s+=bx(58*u,yM-h/2,11*u,h,'Clamp','\u00b112 V');
+  s+=bx(75*u,yM-h/2,16*u,h,'Motor + arm','G(s)');
+  s+=`<g stroke="var(--ink)" stroke-width="1.6" fill="none" marker-end="url(#ah)">
+   <path d="M${16*u} ${yM}H${21*u}"/><path d="M${21*u} ${yM}V${H*.08+h/2}H${26*u}" stroke="var(--red)"/>
+   <path d="M${21*u} ${yM}H${26*u}"/><path d="M${41*u} ${yM}H${50*u-13}"/><path d="M${41*u} ${H*.08+h/2}H${50*u}V${yM-13}" stroke="var(--red)"/>
+   <path d="M${50*u+13} ${yM}H${58*u}"/><path d="M${69*u} ${yM}H${75*u}"/><path d="M${91*u} ${yM}H${99*u}"/>
+   <path d="M${95*u} ${yM}V${H-14}H${23.5*u}V${yM+8}"/></g>`;
+  s+=`<text x="${96*u}" y="${yM-10}" text-anchor="middle" style="fill:var(--ink);font-weight:700">\u03b8</text><text x="${60*u}" y="${H-20}" text-anchor="middle">encoder, 896 counts/rev</text>`;
+  svg.innerHTML=s;
+}
+const roCT=new ResizeObserver(drawCT);roCT.observe($('ctsvg'));
+
+/* ---------- bin bars (hardware stopping error) ---------- */
+const BB=[['A, red',-0.7,-4.4,3.6,13],['B, yellow',-3.1,-5.7,1.4,8],['C, black',-5.1,-6.8,-0.6,13]];
+$('binbars').innerHTML=BB.map(([n,m,lo,hi,c],i)=>{const X=v=>(v+8)/12*100;return `<div class="bar"><span>${n} <span class="mute">(${c})</span></span><div class="tr"><i style="left:${X(lo)}%;width:${X(hi)-X(lo)}%;background:${['var(--red)','var(--yel)','#9aa1ac'][i]};opacity:.55"></i><u style="left:${X(0)}%;background:var(--mute);width:1px"></u><u style="left:calc(${X(m)}% - 1px)"></u></div><b>${f1(m)} mm</b></div>`}).join('')+`<div class="bar" style="font-size:13px"><span></span><div style="display:flex;justify-content:space-between" class="mute"><span>\u22128 mm</span><span>0</span><span>+4 mm</span></div><span></span></div>`;
+
+/* ---------- data bars (slide 12) ---------- */
+function bars(el,title,rows,max){el.innerHTML=`<h3>${title}</h3>`+rows.map(([n,v,sim,c])=>`<div class="bar"><span>${n}</span><div class="tr"><i data-w="${v/max*100}" style="width:0;background:${c}"></i>${sim!=null?`<u style="left:calc(${sim/max*100}% - 1px)"></u>`:''}</div><b>${v.toFixed(0)}</b></div>`).join('')}
+bars($('bars1'),'Peak Tracking Error, Bin A, mrad',[['No feedforward',170,180,'#9aa1ac'],['FF, trapezoid',103,71,'var(--red)'],['FF, cubic',132,71,'var(--red)'],['FF, quintic',129,71,'var(--red)'],['FF + VC 1.3 V',74,4.6,'var(--yel)']],260);
+bars($('bars2'),'Move Time, Bin A, Quintic: Peak Error, mrad',[['0.2 s (12 V, slip)',635,null,'#9aa1ac'],['0.8 s',119,71,'var(--red)'],['2.0 s',75,null,'var(--yel)'],['3.0 s',136,null,'var(--yel)']],650);
+
+/* ---------- log replay ---------- */
+const RP_={b:'A',s:'quintic',r:0,data:null,t0:0,play:false};
+fetch('data.json').then(r=>r.json()).then(d=>{RP_.data=d;drawRP(1)}).catch(()=>{$('rpsim').textContent='Logged data could not be loaded.'});
+function drawRP(frac){
+  const svg=$('rpsvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!RP_.data)return;
+  const set=RP_.data[RP_.b+'_'+RP_.s],run=set.hw[RP_.r],sim=set.sim;
+  const tmax=1.1,m={l:50,r:12},gap=18,h1=(H-30-gap)*.55,h2=(H-30-gap)*.45;
+  const X=t=>m.l+t/tmax*(W-m.l-m.r);
+  const lo=RP_.b==='A'?-95:-30, Y1=v=>6+h1-(v-lo)/(5-lo)*h1;
+  const errs=run.t.map((t,i)=>(run.r[i]-run.th[i])*1000),serr=sim.t.map((t,i)=>(sim.r[i]-sim.th[i])*1000);
+  const em=Math.max(150,...errs.map(Math.abs),...serr.map(Math.abs))*1.08,y2=6+h1+gap,Y2=v=>y2+h2/2-v/em*h2/2;
+  const n=Math.max(2,Math.round(run.t.length*frac)),tc=run.t[n-1];
+  const path=(ts,vs,Y,k)=>ts.slice(0,k).map((t,i)=>(i?'L':'M')+X(t).toFixed(1)+' '+Y(vs[i]).toFixed(1)).join('');
+  const ks=sim.t.findIndex(t=>t>tc);const kk=ks<0?sim.t.length:ks;
+  let s=`<rect x="${m.l}" y="6" width="${W-m.l-m.r}" height="${h1}" fill="none" stroke="var(--line)"/><rect x="${m.l}" y="${y2}" width="${W-m.l-m.r}" height="${h2}" fill="none" stroke="var(--line)"/>`;
+  s+=`<line x1="${X(.8)}" x2="${X(.8)}" y1="6" y2="${y2+h2}" stroke="var(--mute)" stroke-dasharray="3 4"/><text x="${X(.8)+5}" y="${y2+h2-6}">end of move</text>`;
+  s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y2(0)}" y2="${Y2(0)}" stroke="var(--line)"/>`;
+  s+=`<path d="${path(run.t,run.r.map(v=>v/D2R),Y1,run.t.length)}" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="6 4"/>`;
+  s+=`<path d="${path(sim.t,sim.th.map(v=>v/D2R),Y1,kk)}" fill="none" stroke="var(--steel)" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+  s+=`<path d="${path(run.t,run.th.map(v=>v/D2R),Y1,n)}" fill="none" stroke="var(--red)" stroke-width="2.6"/>`;
+  s+=`<path d="${path(sim.t,serr,Y2,kk)}" fill="none" stroke="var(--steel)" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+  s+=`<path d="${path(run.t,errs,Y2,n)}" fill="none" stroke="var(--red)" stroke-width="2.6"/>`;
+  s+=`<text x="${m.l+8}" y="22" style="fill:var(--ink);font-weight:600">\u03b8 (deg)</text><text x="${m.l+8}" y="${y2+16}" style="fill:var(--ink);font-weight:600">e = \u03b8r \u2212 \u03b8 (mrad)</text>`;
+  s+=`<text x="${m.l-8}" y="${Y1(0)+4}" text-anchor="end">0</text><text x="${m.l-8}" y="${Y1(lo+5)+4}" text-anchor="end">${lo+5}</text><text x="${m.l-8}" y="${Y2(em*.8)+4}" text-anchor="end">${(em*.8).toFixed(0)}</text><text x="${m.l-8}" y="${Y2(-em*.8)+4}" text-anchor="end">\u2212${(em*.8).toFixed(0)}</text>`;
+  [0,.4,.8,1.1].forEach(t=>s+=`<text x="${X(t)}" y="${H-4}" text-anchor="middle">${t.toFixed(1)} s</text>`);
+  svg.innerHTML=s;
+  const th=run.th[n-1]/D2R;
+  $('rpdial').innerHTML=rig({th,label:false,blocks:[],moving:{a:th-DEL,c:RP_.b==='A'?0:2}});
+  $('rpm').textContent=(run.maxe*1000).toFixed(0);$('rpd').textContent=(run.eD*127).toFixed(1).replace('-','\u2212');$('rpu').textContent=run.pu.toFixed(1);
+  const smax=Math.max(...serr.slice(0,sim.t.findIndex(t=>t>.8)).map(Math.abs));const sD=serr[serr.length-1]*0.127;
+  $('rpsim').textContent=`Simulation, same setting: peak ${smax.toFixed(0)} mrad, ${sD.toFixed(1).replace('-','\u2212')} mm after the dwell.`;
+}
+const roRP=new ResizeObserver(()=>drawRP(1));roRP.observe($('rpsvg'));
+const grp=(sel,key,cast=v=>v)=>document.querySelectorAll(sel+' button[data-'+key+']').forEach(b=>b.addEventListener('click',()=>{RP_[key]=cast(b.dataset[key]);document.querySelectorAll(sel+' button[data-'+key+']').forEach(x=>x.classList.toggle('on',x===b));startRP()}));
+grp('#rpb','b');grp('#rps','s');grp('#rpr','r',Number);
+function startRP(){if(RM){drawRP(1);return}RP_.play=true;RP_.t0=performance.now()}
+$('rpplay').addEventListener('click',startRP);
+
+/* ---------- deck navigation ---------- */
+const deck=$('deck'),slides=[...document.querySelectorAll('.slide')],N=slides.length;let cur=0,notesOn=false;
+function go(i){i=Math.max(0,Math.min(N-1,i));slides[i].scrollIntoView({behavior:RM?'auto':'smooth',inline:'start',block:'nearest'})}
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(cur+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1)}else if(e.key==='n'||e.key==='N')$('nb').click();else if(e.key==='f'||e.key==='F')$('fs').click()});
+$('nb').onclick=()=>{notesOn=!notesOn;$('notes').hidden=!notesOn;$('nb').setAttribute('aria-pressed',notesOn);$('nb').classList.toggle('on',notesOn);setNotes()};
+$('fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+function setNotes(){const n=slides[cur].querySelector('.note');$('nw').textContent=n?n.dataset.who:'';$('nt').textContent=slides[cur].dataset.t;$('nx').textContent=n?n.textContent:''}
+function drawDial(){const f=cur/(N-1),a=-90*f;
+  const p=(r,ang)=>[4+r*Math.cos(ang*D2R)*.9,-2-r*Math.sin(ang*D2R)*.9];
+  let s=`<path d="M${p(56,0)} A${56*.9} ${56*.9} 0 0 1 ${p(56,-90)}" fill="none" stroke="var(--line)" stroke-width="7"/>`;
+  s+=`<path d="M${p(56,0)} A${56*.9} ${56*.9} 0 0 1 ${p(56,a)}" fill="none" stroke="var(--red)" stroke-width="6.3"/>`;
+  PADS.forEach((pa,i)=>{const q=p(56,pa);s+=`<circle cx="${q[0]}" cy="${q[1]}" r="4.2" fill="${COLS[i]}" stroke="var(--bg)" stroke-width="1.5"/>`});
+  const t=p(64,a),bk=p(-20,a);s+=`<line x1="${bk[0]}" y1="${bk[1]}" x2="${t[0]}" y2="${t[1]}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="4" cy="-2" r="4" fill="var(--steel)"/>`;
+  $('dial').innerHTML=s}
+$('dial').addEventListener('click',()=>go(cur+1));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.55){const i=slides.indexOf(e.target);cur=i;
+  slides.forEach((s,j)=>s.classList.toggle('in',j===i));$('ttl').textContent=slides[i].dataset.t;$('cnt').textContent=(i+1)+' / '+N;drawDial();if(notesOn)setNotes();
+  if(slides[i].id==='s11')startRP();countUp(slides[i]);
+  ['gzv','hwv'].forEach(v=>{const el=$(v),on=el.closest('.slide')===slides[i];try{on&&!RM?el.play().catch(()=>{}):el.pause()}catch(x){}});
+  if(slides[i].id==='s12')document.querySelectorAll('#s12 .tr i').forEach(b=>setTimeout(()=>b.style.width=b.dataset.w+'%',120))}}),{root:deck,threshold:[.55]});
+slides.forEach(s=>io.observe(s));
+slides[0].classList.add('in');$('ttl').textContent=slides[0].dataset.t;$('cnt').textContent='1 / '+N;drawDial();
+let tstart=performance.now();$('clock').onclick=()=>tstart=performance.now();
+
+/* ---------- ambient backdrop: drafting grid, glows, drifting blocks, protractor that follows the talk ---------- */
+const bg=$('bgfx'),bx=bg.getContext('2d');let BW=0,BH=0,DPR=1,needle=0;
+function bgSize(){DPR=Math.min(2,devicePixelRatio||1);BW=innerWidth;BH=innerHeight;bg.width=BW*DPR;bg.height=BH*DPR}
+bgSize();addEventListener('resize',bgSize);
+const BC=['#ff5140','#ffc21a','#15161a'];
+const FL=[...Array(26)].map((_,i)=>({x:Math.random(),y:Math.random(),z:.25+Math.random()*.9,c:i%3,r:Math.random()*6.28,vr:(Math.random()-.5)*.25,vy:.004+Math.random()*.008}));
+let lastBG=0;
+function drawBG(now){
+  const dt=Math.min(.05,(now-lastBG)/1000||0);lastBG=now;
+  const sx=deck.scrollLeft/(deck.scrollWidth-deck.clientWidth||1);
+  bx.setTransform(DPR,0,0,DPR,0,0);
+  const g=bx.createLinearGradient(0,0,BW,BH);g.addColorStop(0,'#0c0e12');g.addColorStop(1,'#141821');bx.fillStyle=g;bx.fillRect(0,0,BW,BH);
+  const t=now/1000;
+  [[.18+.06*Math.sin(t*.13),.22+.05*Math.cos(t*.11),'255,81,64',.16],[.86+.04*Math.cos(t*.09),.78+.05*Math.sin(t*.12),'255,194,26',.11],[.55+.1*Math.sin(t*.07),.05,'120,160,255',.06]].forEach(([x,y,c,a])=>{
+    const r=Math.max(BW,BH)*.55,rg=bx.createRadialGradient(x*BW,y*BH,0,x*BW,y*BH,r);rg.addColorStop(0,`rgba(${c},${a})`);rg.addColorStop(1,`rgba(${c},0)`);bx.fillStyle=rg;bx.fillRect(0,0,BW,BH)});
+  const sp=44,off=-(sx*BW*.35)%sp;bx.lineWidth=1;
+  for(let x=off;x<BW;x+=sp){const k=Math.round((x-off)/sp);bx.strokeStyle=`rgba(255,255,255,${k%4?.028:.055})`;bx.beginPath();bx.moveTo(x+.5,0);bx.lineTo(x+.5,BH);bx.stroke()}
+  for(let y=0,k=0;y<BH;y+=sp,k++){bx.strokeStyle=`rgba(255,255,255,${k%4?.028:.055})`;bx.beginPath();bx.moveTo(0,y+.5);bx.lineTo(BW,y+.5);bx.stroke()}
+  // giant protractor, bottom right, needle eases toward the slide progress
+  const tgt=-90*cur/(N-1);needle+=(tgt-needle)*Math.min(1,dt*4);
+  const cx=BW*.98,cy=BH*.02-BH*.05,R0=Math.min(BW,BH)*.95;
+  bx.save();bx.translate(cx,cy);
+  bx.strokeStyle='rgba(255,255,255,.07)';bx.lineWidth=1.2;bx.beginPath();bx.arc(0,0,R0,Math.PI*.5,Math.PI);bx.stroke();
+  bx.beginPath();bx.arc(0,0,R0*.82,Math.PI*.5,Math.PI);bx.stroke();
+  for(let a=0;a<=90;a+=2){const L=a%10?10:a%30?18:30,ang=(90+a)*D2R;bx.strokeStyle=`rgba(255,255,255,${a%10?.06:.12})`;bx.beginPath();bx.moveTo(Math.cos(ang)*R0,Math.sin(ang)*R0);bx.lineTo(Math.cos(ang)*(R0-L),Math.sin(ang)*(R0-L));bx.stroke()}
+  PADS.forEach((p,i)=>{const ang=(180+p)*D2R;bx.fillStyle=BC[i];bx.globalAlpha=.55;bx.beginPath();bx.arc(Math.cos(ang)*R0*.91,-Math.sin(ang)*R0*.91*-1,7,0,6.3);bx.fill();bx.globalAlpha=1});
+  const na=(180+needle)*D2R,nx=Math.cos(na),ny=-Math.sin(na)*-1;
+  const lg=bx.createLinearGradient(0,0,nx*R0,ny*R0);lg.addColorStop(0,'rgba(255,81,64,0)');lg.addColorStop(1,'rgba(255,81,64,.55)');
+  bx.strokeStyle=lg;bx.lineWidth=3;bx.beginPath();bx.moveTo(0,0);bx.lineTo(nx*R0*1.01,ny*R0*1.01);bx.stroke();
+  bx.restore();
+  // drifting blocks with parallax
+  FL.forEach(f=>{f.y+=f.vy*f.z*dt*6;f.r+=f.vr*dt;if(f.y>1.08){f.y=-.08;f.x=Math.random()}
+    const s=8+22*f.z,x=((f.x-sx*.25*f.z)%1+1)%1*BW,y=f.y*BH;
+    bx.save();bx.translate(x,y);bx.rotate(f.r);bx.globalAlpha=.10+.32*f.z;
+    bx.fillStyle='rgba(0,0,0,.6)';bx.fillRect(-s/2+4,-s/2+6,s,s);
+    bx.fillStyle=BC[f.c];bx.fillRect(-s/2,-s/2,s,s);
+    bx.fillStyle='rgba(255,255,255,.22)';bx.fillRect(-s/2,-s/2,s,s*.22);
+    if(f.c===2){bx.strokeStyle='rgba(255,255,255,.35)';bx.lineWidth=1;bx.strokeRect(-s/2,-s/2,s,s)}
+    bx.restore()});
+  bx.globalAlpha=1;
+}
+addEventListener('pointermove',e=>{document.documentElement.style.setProperty('--mx',e.clientX+'px');document.documentElement.style.setProperty('--my',e.clientY+'px')},{passive:true});
+
+/* ---------- headings rise word by word ---------- */
+document.querySelectorAll('h1,h2').forEach(h=>{if(h.children.length)return;const w=h.textContent.split(' ');h.innerHTML=w.map((x,i)=>`<span class="w" style="--i:${i}">${x.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span>`).join(' ')});
+
+/* ---------- big figures count up when their slide arrives ---------- */
+function countUp(sl){if(RM)return;sl.querySelectorAll('.fg b').forEach(b=>{const t=b.dataset.t??(b.dataset.t=b.textContent);const m=t.match(/^([^\d]*)(\d+(?:\.\d+)?)(.*)$/);if(!m)return;
+  const v=+m[2],dec=(m[2].split('.')[1]||'').length,t0=performance.now();
+  const step=n=>{const k=Math.min(1,(n-t0)/900),e=1-(1-k)**3;b.textContent=m[1]+(v*e).toFixed(dec)+m[3];if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
+
+/* ---------- pipeline lights up stage by stage ---------- */
+const pipe=[...document.querySelectorAll('#pipe div')];let pk=0,plast=0;
+function pipeTick(now){if(now-plast<700)return;plast=now;pipe.forEach((d,i)=>d.classList.toggle('lit',i===pk));pk=(pk+1)%pipe.length}
+
+/* ---------- animation loop ---------- */
+drawFrames();
+function loop(now){
+  const id=slides[cur].id;
+  if(!RM)drawBG(now);
+  if(id==='s2'&&!RM)pipeTick(now);
+  if(id==='s1')hero.draw(now);
+  if(id==='s13')close.draw(now);
+  if(id==='s4')so.draw(now);
+  if(RP_.play&&id==='s11'){const f=Math.min(1,(now-RP_.t0)/3300);drawRP(f);if(f>=1)RP_.play=false}
+  const e=Math.floor((now-tstart)/1000);$('clock').textContent=Math.floor(e/60)+':'+String(e%60).padStart(2,'0');
+  requestAnimationFrame(loop)}
+if(RM){hero.auto=false;hero.draw(0);close.draw(0);drawBG(0)}
+requestAnimationFrame(loop);
+so.draw(0);
+}
+</script>
+</body>
+</html>

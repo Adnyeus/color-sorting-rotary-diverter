@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+analysis/out/
+# ROS 2 workspace output
+build/
+install/
+log/
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
